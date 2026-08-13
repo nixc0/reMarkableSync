@@ -19,6 +19,7 @@ SERVICE = "remarkablesync"
 KEY_GITHUB_TOKEN = "github_token"
 KEY_CLAUDE_API_KEY = "claude_api_key"
 KEY_GOOGLE_API_KEY = "google_api_key"
+KEY_OPENAI_API_KEY = "openai_api_key"
 
 
 def get_secret(key: str) -> str:

@@ -71,6 +71,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "pdf_dir": "",
     "ai_provider": "github",
     "ai_model": "",
+    "ai_endpoint": "",
     "ocr_custom_instructions": "",
     "pre_sync_command": "",
     "post_sync_command": "",
@@ -222,10 +223,28 @@ def save_config(config: Dict[str, Any]) -> Path:
 
 
 def _parse_version(version_str: str) -> tuple:
-    """Parse version string into tuple for comparison."""
+    """Parse a PEP 440-ish version string into a comparable tuple.
+
+    Tolerates local version identifiers like ``3.0.0+curtis.1`` by
+    stripping everything from the first ``+`` and coercing any trailing
+    non-integer characters on a segment (``0rc1``, ``0a2``) to the leading
+    integer prefix.
+    """
     try:
-        parts = version_str.split(".")
-        return tuple(int(p) for p in parts[:3])
+        core = version_str.split("+", 1)[0]
+        parts = core.split(".")
+        out = []
+        for p in parts[:3]:
+            digits = ""
+            for ch in p:
+                if ch.isdigit():
+                    digits += ch
+                else:
+                    break
+            out.append(int(digits) if digits else 0)
+        while len(out) < 3:
+            out.append(0)
+        return tuple(out)
     except (ValueError, AttributeError):
         return (0, 0, 0)
 

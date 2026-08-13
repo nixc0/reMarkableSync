@@ -369,7 +369,18 @@ def sync(
     "--ai-provider",
     default=None,
     type=click.Choice(
-        ["", "claude", "anthropic", "github", "github_models", "google", "gemini"],
+        [
+            "",
+            "claude",
+            "anthropic",
+            "github",
+            "github_models",
+            "google",
+            "gemini",
+            "openai",
+            "opencode-go",
+            "opencode_go",
+        ],
         case_sensitive=False,
     ),
     help="AI provider for handwriting recognition",
@@ -380,6 +391,12 @@ def sync(
     default="",
     envvar="reMarkable_AI_KEY",
     help="AI API key (falls back to config / env-vars)",
+)
+@click.option(
+    "--ai-endpoint",
+    default="",
+    help="Base URL override for OpenAI-compatible providers "
+    "(openai, opencode-go). Empty = provider default.",
 )
 @click.option(
     "--use-ai-ocr",
@@ -415,6 +432,7 @@ def md(
     ai_provider: Optional[str],
     ai_model: str,
     ai_api_key: str,
+    ai_endpoint: str,
     use_ai_ocr: bool,
     notebook: Optional[str],
     page: Optional[int],
@@ -469,15 +487,24 @@ def md(
             KEY_CLAUDE_API_KEY,
             KEY_GITHUB_TOKEN,
             KEY_GOOGLE_API_KEY,
+            KEY_OPENAI_API_KEY,
             get_secret,
         )
 
-        if ai_provider == "claude":
+        if ai_provider in ("claude", "anthropic"):
             ai_api_key = get_secret(KEY_CLAUDE_API_KEY)
         elif ai_provider in ("google", "gemini"):
             ai_api_key = get_secret(KEY_GOOGLE_API_KEY)
+        elif ai_provider == "openai":
+            ai_api_key = get_secret(KEY_OPENAI_API_KEY)
+        elif ai_provider in ("opencode-go", "opencode_go"):
+            # OAuth-only: no API key needed. Auth is read from ~/.pi/agent/auth.json.
+            ai_api_key = ""
         else:
             ai_api_key = get_secret(KEY_GITHUB_TOKEN)
+
+    if not ai_endpoint:
+        ai_endpoint = cfg.get("ai_endpoint", "")
 
     if embed_images is None:
         embed_images = cfg.get("embed_images", True)
@@ -504,6 +531,7 @@ def md(
             ai_provider=ai_provider,
             ai_model=ai_model,
             ai_api_key=ai_api_key,
+            ai_endpoint=ai_endpoint,
             use_ai_ocr=use_ai_ocr,
             notebook_filter=notebook,
             page_filter=page,
@@ -590,7 +618,20 @@ def config(show: bool, log_level: str):
 )
 @click.option(
     "--ai-provider",
-    type=click.Choice(["", "claude", "anthropic", "github", "github_models", "google", "gemini"]),
+    type=click.Choice(
+        [
+            "",
+            "claude",
+            "anthropic",
+            "github",
+            "github_models",
+            "google",
+            "gemini",
+            "openai",
+            "opencode-go",
+            "opencode_go",
+        ]
+    ),
     default=None,
     help="AI provider for handwriting recognition",
 )
@@ -604,6 +645,12 @@ def config(show: bool, log_level: str):
     default="",
     help="AI API key (falls back to config / env-vars)",
 )
+@click.option(
+    "--ai-endpoint",
+    default="",
+    help="Base URL override for OpenAI-compatible providers "
+    "(openai, opencode-go). Empty = provider default.",
+)
 @add_log_level_option
 def test_md(
     pdf_file: Path,
@@ -614,6 +661,7 @@ def test_md(
     ai_provider: Optional[str],
     ai_model: str,
     ai_api_key: str,
+    ai_endpoint: str,
     log_level: str,
 ):
     """Test PDF to Markdown conversion on a single file.
@@ -660,18 +708,29 @@ def test_md(
             KEY_CLAUDE_API_KEY,
             KEY_GITHUB_TOKEN,
             KEY_GOOGLE_API_KEY,
+            KEY_OPENAI_API_KEY,
             get_secret,
         )
 
-        if ai_provider == "claude":
+        if ai_provider in ("claude", "anthropic"):
             ai_api_key = get_secret(KEY_CLAUDE_API_KEY)
         elif ai_provider in ("google", "gemini"):
             ai_api_key = get_secret(KEY_GOOGLE_API_KEY)
+        elif ai_provider == "openai":
+            ai_api_key = get_secret(KEY_OPENAI_API_KEY)
+        elif ai_provider in ("opencode-go", "opencode_go"):
+            ai_api_key = ""
         else:
             ai_api_key = get_secret(KEY_GITHUB_TOKEN)
 
+    if not ai_endpoint:
+        ai_endpoint = cfg.get("ai_endpoint", "")
+
     # Create AI provider and OCR engine
-    provider = get_ai_provider(ai_provider, model=ai_model, api_key=ai_api_key)
+    provider_kwargs: dict = {"model": ai_model, "api_key": ai_api_key}
+    if ai_endpoint:
+        provider_kwargs["endpoint"] = ai_endpoint
+    provider = get_ai_provider(ai_provider, **provider_kwargs)
     if not provider or not provider.is_available():
         click.echo(f"[ERROR] AI provider '{ai_provider}' is not available.", err=True)
         click.echo("Check your API key configuration.", err=True)

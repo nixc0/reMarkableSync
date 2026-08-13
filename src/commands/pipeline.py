@@ -32,6 +32,7 @@ def run_pipeline(
     ai_provider: str = "",
     ai_model: str = "",
     ai_api_key: str = "",
+    ai_endpoint: str = "",
     use_ai_ocr: bool = True,
     notebook_filter: Optional[str] = None,
     page_filter: Optional[int] = None,
@@ -57,6 +58,8 @@ def run_pipeline(
         ai_provider: AI provider name (``"claude"`` / ``"github"``).
         ai_model: Override the default model for the chosen provider.
         ai_api_key: API key (falls back to env-vars when empty).
+        ai_endpoint: Base URL override for OpenAI-compatible providers
+            (``openai``, ``opencode-go``). Empty means use the provider default.
         use_ai_ocr: Use AI vision for handwriting recognition.
         tags: Comma-separated tags to add to every note's frontmatter.
         embed_images: Embed page image attachments in notes.
@@ -201,6 +204,8 @@ def run_pipeline(
                 kwargs["model"] = ai_model
             if ai_api_key:
                 kwargs["api_key"] = ai_api_key
+            if ai_endpoint:
+                kwargs["endpoint"] = ai_endpoint
             provider = get_ai_provider(ai_provider, **kwargs)
             if provider.is_available():
                 ocr_engine = OCREngine(ai_provider=provider, use_ai=True)
